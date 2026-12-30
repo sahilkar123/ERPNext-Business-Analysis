@@ -1,105 +1,82 @@
-# Mock screens
+# Day 4 | ERPNext sales rules and test scenarios
 
-A clickable design mock of the app, based on the HTML prototype and on the theme
-and navigation already in the Flutter app. All content is sample data. Nothing
-typed into the mock is sent anywhere.
+**30 December 2026 · Business analysis portfolio · Test design**
 
-## How to view it
+**Objective:** Trace one accepted offer through a confirmed order and a customer invoice. Distinguish what was quoted, ordered, delivered, billed and paid.
 
-| What you want | Open |
+**Evidence:** The item list confirms Dell Laptop (Lap-101). The trial rejected an incomplete quotation. The tester confirmed the amount calculation. See [execution log](Day-04-Test-Results.md) for pending checks.
+
+## Practice setup
+
+Use a sandbox company, a test Customer named ABC Technologies and a stock item Lap-101 (laptop, unit Nos). Create or select the Customer and Item first. Use INR, 10 units at ₹50,000 each, no discount, no tax, no advance and no payment. Expected total is ₹5,00,000. Use a future delivery date and a future payment due date.
+
+This exercise assumes direct invoicing is allowed and Update Stock is off. No goods have been delivered. If the site requires a Delivery Note, record the difference and follow the configured flow. Avoid changing global settings.
+
+## Workflow
+
+```mermaid
+flowchart TD
+    A[Save Quotation draft] --> B[Submit offer]
+    B --> C{Customer accepts?}
+    C -->|No| D[Record loss or revise offer]
+    C -->|Yes| E[Create Sales Order]
+    E --> F[Review and submit order]
+    F --> G[Create Sales Invoice]
+    G --> H[Check due date and amount]
+    H --> I[Submit invoice]
+    I --> J[Review outstanding balance and order status]
+```
+
+## Required fields and defaults
+
+These are the inputs needed for this exercise. Some are defaulted or calculated. Confirm the exact mandatory fields from the red asterisks and validation messages in the trial.
+
+| Document | Required for this walkthrough | Defaults and conditional checks |
+|---|---|---|
+| Quotation | Company, Quotation To = Customer, party, date, item and quantity | Verify currency, unit and rate. Set Valid Till 15 days after the quotation date. A Lead can also receive a quote. |
+| Sales Order | Company, Customer, order date, delivery date, item and quantity | Check Order Type = Sales, item-level delivery date, rate, currency and linked quotation. Check warehouse if required. |
+| Sales Invoice | Company, Customer, posting date, item and billable quantity | Verify due date or payment terms, rate, receivable and income accounts, cost center and order reference. Warehouse is relevant if updating stock. |
+
+## Expected status transitions
+
+| Record | Trigger | Expected status |
+|---|---|---|
+| Quotation | Save → Submit → Confirm full linked order | Draft → Open → Ordered |
+| Sales Order | Save → Submit → Bill in full without delivery | Draft → To Deliver and Bill → To Deliver |
+| Sales Order, alternate path | Deliver in full first → Bill in full | To Bill → Completed |
+| Sales Invoice | Save → Submit with future due date and no payment | Draft → Unpaid |
+| Sales Invoice, later events | Partial payment → Full settlement | Partly Paid → Paid |
+
+A quotation may expire after its validity date. An unpaid balance past its due date can become Overdue. Payment and delivery are separate events.
+
+## Five business rules
+
+| ID | Rule |
 |---|---|
-| Try it at any device size, with Android/iOS, portrait/landscape and light/dark switches | `index.html` |
-| See every screen at a glance (choose **All screens** at the top of the viewer) | `index.html` |
-| Images to share or attach to tickets | `screens/` |
-| One-page summary per device | `screens/overview-*.jpg` |
+| BR-01 | A customer quotation must identify the recipient. Without a party, the offer must not be submitted. |
+| BR-02 | For this conversion path, create the linked Sales Order from a submitted quotation after buyer acceptance. A draft quote is not a confirmed offer. |
+| BR-03 | A confirmed order must identify a Customer and carry the agreed item, quantity, rate and delivery commitment. Check transferred values before submission. |
+| BR-04 | Only submitted linked invoices contribute to billed progress. Billing part of an order leaves the remainder available for invoicing. |
+| BR-05 | Full billing does not establish delivery or payment. With no stock movement or payment, the fully billed order still awaits delivery and the invoice remains unpaid. |
 
-Double-click `index.html` to open it in a browser.
+## Five test scenarios
 
-To try it on a real phone or tablet on the same Wi-Fi, run this from the project
-root, then open `http://<your-computer-ip>:8000/docs/mock-screens/app.html` on the
-device:
+Run in sequence in a trial with create and submit permissions. Refresh linked records before checking status.
 
-```
-python3 -m http.server 8000 --bind 0.0.0.0
-```
+| ID / Rule | Action | Expected result | Actual result |
+|---|---|---|---|
+| TC-01 / BR-01 | Select Customer as the recipient type. Leave the party and item blank and try to save. Repeat with a valid item to isolate the customer check. | The missing party prevents submission. Record the exact message or disabled action. | See [log](Day-04-Test-Results.md) |
+| TC-02 / BR-02 | Select ABC Technologies, add 10 laptops and save. Check the draft actions. Submit the quotation and inspect Create again. | Draft becomes Open. The submitted offer provides Create → Sales Order. | See [log](Day-04-Test-Results.md) |
+| TC-03 / BR-03 | Simulate acceptance. Create the linked order, check mapped values, enter a future delivery date, save and submit. | ABC Technologies, Lap-101, 10 × ₹50,000 and ₹5,00,000 match. The order awaits delivery and billing. Recheck the quotation for Ordered. | See [log](Day-04-Test-Results.md) |
+| TC-04 / BR-04 | From the submitted order select Create → Sales Invoice. Set quantity to 6, verify Update Stock is off and save. Check billing before and after submission. | Draft leaves billing at 0%. After submission ₹3,00,000 is billed (60%). Four units worth ₹2,00,000 remain to bill. | See [log](Day-04-Test-Results.md) |
+| TC-05 / BR-05 | From the same order invoice the remaining 4 units, keeping Update Stock off. Submit without payment. Check both invoices and the order. | Billing reaches 100% and delivery remains 0%. Order shows To Deliver. Both invoices show Unpaid, with ₹5,00,000 outstanding in total. | See [log](Day-04-Test-Results.md) |
 
-## What is covered
+## Evidence to collect
 
-39 screens, exported for four device sets (156 images).
+For each test, record the document reference, actual status, amounts, validation message if any and Pass or Fail. Remove identifying information before publishing screenshots. If a site setting blocks a step, record Blocked and describe the setting.
 
-- **Getting started:** splash, language, sign in, one-time code
-- **Home:** home, menu, search, notifications
-- **Citizen services:** raise an issue (3 steps), issue submitted, my issues, track
-  issue, meet your MP (3 steps), request received, emergency help, local updates,
-  announcements
-- **Student services:** jobs, internships, details, apply, application sent, N.E.S.T
-  skills, my applications
-- **Account:** profile, edit profile, documents, notification settings, settings,
-  help, contact us, feedback, log out
+## Learning outcome
 
-## How it adapts to each device
+I mapped the difference between a saved draft and a submitted transaction and designed checks for partial billing, delivery and payment. The key reconciliation is ₹3,00,000 + ₹2,00,000 = ₹5,00,000 billed, with zero delivered and zero paid in the example.
 
-Layouts follow the widths in `lib/core/utils/breakpoints.dart`.
-
-| Screen width | Navigation | Layout |
-|---|---|---|
-| Under 600 | Bottom bar | One column |
-| 600 to 1024 | Side rail | Two columns on Home; list and details side by side |
-| Over 1024 | Wide side menu with labels | Same, with more room |
-
-| Platform difference | Android | iOS |
-|---|---|---|
-| Back button | Arrow | "Back" with a chevron |
-| Page title | Left | Centred |
-| Selected tab | Pill behind the icon | Colour only |
-| Moving between pages | Fade and rise | Slide from the right |
-| Sign in | Google | Google and Apple |
-
-## Design rules for building this in Flutter
-
-- **Colours, corner sizes, spacing and animation speeds** are the values in
-  `lib/core/theme`, so no new brand is introduced. `app.css` lists them at the top.
-- **New colours needed:** the four status colours for issues (Submitted, Under
-  Review, In Progress, Resolved). `SemanticColors.status` is the place for them.
-- **Font:** Noto Sans, already bundled, including Bengali and Hindi.
-- **Text:** smallest size is about 11.5px (the prototype went down to 8px). Normal,
-  Large and Extra large sizes are available in Settings.
-- **Tap areas:** at least 40px high, and 48px for main actions.
-- **Status** always shows an icon and a word, never colour alone.
-- **Animation** switches off when the device asks for reduced motion.
-
-## Prototype problems fixed here
-
-- The menu no longer starts open.
-- A new issue now appears in My Issues and on Home, with a matching ID format.
-- The numbers on Home and Profile now come from the same data.
-- The Local Updates area filter works.
-- The NEST button opens its page, and the bottom bar highlight follows the page.
-- Sanitation and Drainage is now a category on the form.
-- Filing for myself now changes the form.
-- Meet Your MP says "Request received" instead of "Confirmed", because the office
-  has to confirm first.
-- The leftover Media and Press text is gone.
-
-## Decisions needed
-
-1. **Name:** the prototype says "Majumder" and the app says "Majumdar". The mock
-   uses the app's spelling.
-2. **Bottom tabs:** the mock follows the prototype (Home, Jobs, Internships, N.E.S.T,
-   Profile). The app has Courses in place of N.E.S.T.
-3. **Wording:** the mock says "issue" on screen, and the prototype mixes "issue" and
-   "grievance". The app's menu says "Party Grievances".
-4. **Details to confirm:** helpline number, office address, email and office hours
-   are samples or placeholders. The 78% figure is also a sample.
-5. **Portrait:** cropped from the app icon. Confirm it is approved for use inside
-   the app.
-
-## Not included
-
-- **Bengali and Hindi:** the language choice is shown, but the mock stays in English.
-  Long Bengali and Hindi text still needs checking on these layouts.
-- **N.E.S.T tests and course screens:** these already exist in the app and are not
-  redesigned. Their buttons show a short message.
-- **Offline and error screens:** not mocked yet.
-- **Real devices:** tested in Chrome at device sizes, not on physical phones or
-  tablets.
+[Quotation guide](https://docs.frappe.io/erpnext/quotation) · [Sales Order guide](https://docs.frappe.io/erpnext/sales-order) · [Sales Invoice guide](https://docs.frappe.io/erpnext/sales-invoice)
